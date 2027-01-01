@@ -47,6 +47,10 @@ spark.</p>
 [Releases](https://github.com/consequencesunintended/knightduck/releases/latest) and double-click it.
 The game isn't code-signed yet, so Windows may show a SmartScreen warning: click *More info*, then *Run anyway*.
 
+**Mac** (Apple Silicon and Intel, macOS 12 or later): download `KnightDuck-…-mac.dmg` from the same page, open it
+and drag Knight & Duck to Applications. It isn't notarized by Apple yet, so the first time macOS says it can't check
+it: click *Done*, then *System Settings → Privacy & Security → Open Anyway*.
+
 **In a browser:** the game is a single page, `index.html`, with no build step. Some browsers block images on
 `file://` pages, so serve the folder:
 
@@ -91,8 +95,9 @@ Building, and putting it on Steam step by step, is in [docs/STEAM.md](docs/STEAM
 
 ### Making a release
 
-The **Release** workflow builds the Windows game and publishes it on the Releases page as a
-one-file portable `.exe` and a `.zip` of the game folder. Start it either way:
+The **Release** workflow builds the Windows and Mac games and publishes them on the Releases page: for
+Windows a one-file portable `.exe` and a `.zip` of the game folder, for Mac a `.dmg` and a `.zip` of the app
+(one app for Apple Silicon and Intel, signed ad hoc by `tools/mac-package.sh`). Start it either way:
 
 - **Actions** tab → **Release** → **Run workflow**, and type a new version such as `0.2.0`
   (leave it empty to use the version in `package.json`).
