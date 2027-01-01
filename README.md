@@ -69,8 +69,7 @@ then open http://localhost:8000.
 | X | Y or RB | duck fire, once the bar is full |
 | hold C, release | hold LB or LT, release | thunderstrike, earned every 10 kills: kills everything in its path, big enemies too |
 | hold E + ← → | hold RT + left / right | push or pull a crate; stand on it to reach high ledges |
-| ↑ ↓ on the title screen | up / down | pick the hero: Sir Knight or Pip (on a phone, tap ▲) |
-| ← → on the title screen | left / right | pick the level: Woodland Spring or Wispwood |
+| ↑ ↓ then ← → or Enter on the title screen | d-pad, then left / right or A | the title menu: PLAY starts; pick the hero (Sir Knight or Pip) and the level (Woodland Spring or Wispwood). On a phone, tap a row |
 | Enter | Start | start |
 | Esc | Start | pause |
 

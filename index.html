@@ -62,7 +62,7 @@ html.desktop #c{width:min(100vw,calc(100vh*16/9));height:auto}
     <span>Jump onto floating ledges, then ground pound down</span>
     <span>3 charged slams that hit earn the duck: <kbd>X</kbd> breathes fire</span>
     <span>Hold <kbd>E</kbd> beside a crate and walk to push or pull it; stand on it to reach high ledges</span>
-    <span>On the title screen <kbd>↑</kbd> <kbd>↓</kbd> picks your hero: Sir Knight, or Pip whose acorns knock out toads but bounce off a kettleslug's shell</span>
+    <span>On the title screen, go down to pick your hero (Sir Knight, or Pip whose acorns knock out toads but bounce off a kettleslug's shell) or the level</span>
     <span>Every 10 kills earn a thunderstrike: hold <kbd>C</kbd>, release to strike everything ahead, big ones too</span>
     <span>Milltoads blow the duck's fire away with their windmill. Jump their tongue and smash them</span>
     <span>Kettleslugs boil over and explode when set on fire: breathe the duck from far away</span>
@@ -466,6 +466,14 @@ const DUST=['#b7d86a','#8fcb3c','#7a5a3a'],SPARK=['#fff2b0','#ffd23a','#f2b524']
 function burst(x,y,n,cols,sp,up){for(let i=0;i<n;i++)S.parts.push({x,y,vx:(Math.random()-.5)*sp,vy:-Math.random()*sp*(up||.8),l:.35+Math.random()*.5,c:cols[i%cols.length]})}
 function pop(x,y,s,c){S.pops.push({x,y,s,c,t:0})}
 function start(){S=fresh('play');paused=0;snd(440,.15,'square',.05,880)}
+// ---------- the title menu: PLAY, HERO, LEVEL ----------
+let menuSel=0;const MENU_Y=52,MENU_DY=12;
+function menuMove(d){menuSel=(menuSel+d+3)%3;snd(520,.05,'square',.03,620)}
+function menuChange(){if(menuSel===1)pickHero();else if(menuSel===2)pickLevel()}
+function menuEnter(){if(menuSel===0)start();else menuChange()}
+// a tap on the title screen: on a row picks it (PLAY starts), anywhere else starts
+function menuTap(e){const r=cv.getBoundingClientRect(),y=(e.clientY-r.top)*cv.height/r.height/SC,i=Math.floor((y-MENU_Y+3)/MENU_DY);
+  if(i>=0&&i<3){menuSel=i;menuEnter()}else if(y>MENU_Y+3*MENU_DY)start()}
 let paused=0;
 function pickLevel(){setLevel(LVL^1);snd(520,.08,'square',.04,780)}
 // ---------- the heroes: the knight with his duck, or Pip the mouse with her bow drill (your Pip-Drill kit) ----------
@@ -1198,9 +1206,10 @@ function draw(){
   for(const q of S.pops)txt(cx,q.s,Math.round(q.x-S.cam),Math.round(q.y-q.t*14),q.c,q.s.length>5?8:6,'center');
   cx.restore();
   // HUD
-  for(let i=0;i<3;i++)heart(6+i*10,6,i<S.hp);
-  txt(cx,'SCORE '+S.score,W-6,6,'#ffd23f',8,'right');
-  txt(cx,'BEST '+best,W-6,17,'#eaf5e4',6,'right');
+  if(S.mode!=='title'){   // nothing in the corners on the title screen
+    for(let i=0;i<3;i++)heart(6+i*10,6,i<S.hp);
+    txt(cx,'SCORE '+S.score,W-6,6,'#ffd23f',8,'right');
+    txt(cx,'BEST '+best,W-6,17,'#eaf5e4',6,'right')}
   // duck meter under the hearts: a bar of three yellow segments, one for each charged slam that hits;
   // a new segment flashes as it fills, and the whole bar pulses when the duck is ready
   if(S.mode==='play'){const full=S.duckReady?DUCK_NEED:S.ducks,pulse=S.duckReady&&(Date.now()/300|0)%2;
@@ -1222,16 +1231,16 @@ function draw(){
   if(S.mode==='play')txt(cx,'AREA '+(S.sec+1),W/2,6,'#eaf5e4',6,'center');
   const blinkOn=(Date.now()/450|0)%2;
   if(S.mode==='title'){
-    cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,20,W,64);
-    txt(cx,'LAST STAND',W/2,26,'#ffd23f',16,'center');
-    txt(cx,'SMASH THE MUSHROOM BRUTES',W/2,43,'#eaf5e4',6,'center');
-    txt(cx,(padOn?'UP/DOWN':DESKTOP?'UP/DOWN':'\u25b2')+'  HERO: '+HR().name,W/2,53,HR().col,6,'center');   // up / down picks the hero
-    txt(cx,'<  '+LEVELS[LVL].name+'  >',W/2,63,LVL?'#b9a8ff':'#9fe07a',7,'center');   // left / right picks the level
-    txt(cx,blinkOn?(DESKTOP?'PRESS ENTER OR START':'PRESS ENTER OR TAP'):'',W/2,75,'#cfe8d2',6,'center');
-    if(DESKTOP){cx.fillStyle='rgba(8,30,22,.6)';cx.fillRect(0,84,W,48);
-      const lines=padOn?['STICK OR D-PAD MOVE   A JUMP','X SMASH, HOLD TO CHARGE A SLAM','Y '+HR().sp+'   LB STRIKE   BACK QUIT','HOLD RT TO PUSH OR PULL A CRATE']:
-        ['ARROWS OR WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE A SLAM','X '+HR().sp+'   C STRIKE   ESC PAUSE / QUIT','HOLD E TO PUSH OR PULL A CRATE'];
-      lines.forEach((s,i)=>txt(cx,s,W/2,94+i*9,'#cfe8d2',5,'center'))}
+    // a small menu: PLAY is picked, so Enter starts straight away; down to HERO or LEVEL, left / right to change them.
+    // The controls are on the pause screen.
+    const band=cx.createLinearGradient(0,20,0,98);band.addColorStop(0,'rgba(8,30,22,0)');band.addColorStop(.22,'rgba(8,30,22,.5)');
+    band.addColorStop(.78,'rgba(8,30,22,.5)');band.addColorStop(1,'rgba(8,30,22,0)');cx.fillStyle=band;cx.fillRect(0,20,W,78);
+    txt(cx,'LAST STAND',W/2,30,'#ffd23f',16,'center');
+    const items=['PLAY','HERO   '+HR().name,'LEVEL   '+LEVELS[LVL].name];
+    items.forEach((s,i)=>{const on=i===menuSel,y=MENU_Y+i*MENU_DY;
+      txt(cx,on&&i?'<  '+s+'  >':s,W/2,y,on?'#ffd23f':'#9fc4a8',i?5:7,'center');
+      if(on&&!i&&blinkOn){const w=s.length*7/2+8;txt(cx,'>',W/2-w-4,y,'#ffd23f',7,'left')}});
+    if(best>0)txt(cx,'BEST '+best,W/2,MENU_Y+3*MENU_DY+4,'#6f9a7c',5,'center');
   }
   if(S.mode==='over'&&p.dead>1){
     cx.fillStyle='rgba(30,8,8,.6)';cx.fillRect(0,22,W,58);
@@ -1241,10 +1250,13 @@ function draw(){
     txt(cx,blinkOn?(DESKTOP?'ENTER OR START TO RETRY':'ENTER OR TAP TO RETRY'):'',W/2,66,'#eaf5e4',6,'center');
   }
   if(paused&&S.mode==='play'){
-    cx.fillStyle='rgba(8,30,22,.7)';cx.fillRect(0,40,W,50);
-    txt(cx,'PAUSED',W/2,48,'#ffd23f',12,'center');
-    txt(cx,padOn?'START RESUME':'ESC OR ENTER RESUME',W/2,66,'#eaf5e4',6,'center');
-    txt(cx,padOn?'BACK QUIT TO TITLE':'Q QUIT TO TITLE',W/2,77,'#cfe8d2',6,'center');
+    cx.fillStyle='rgba(8,30,22,.7)';cx.fillRect(0,24,W,78);
+    txt(cx,'PAUSED',W/2,30,'#ffd23f',12,'center');
+    txt(cx,padOn?'START RESUME   BACK QUIT':'ENTER RESUME   Q QUIT',W/2,46,'#eaf5e4',6,'center');
+    // the controls live here rather than on the title screen
+    const lines=padOn?['STICK MOVE   A JUMP','X SMASH, HOLD TO CHARGE','Y '+HR().sp+'   LB STRIKE','HOLD RT: PUSH / PULL A CRATE']:
+      ['ARROWS / WASD MOVE AND JUMP','SPACE SMASH, HOLD TO CHARGE','X '+HR().sp+'   C STRIKE','HOLD E: PUSH / PULL A CRATE'];
+    lines.forEach((s,i)=>txt(cx,s,W/2,62+i*9,'#9fc4a8',5,'center'));
   }
 }
 
@@ -1284,8 +1296,11 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){e.preventDefault();
     if(S.mode==='play')paused^=1;else if(S.mode==='title')quit();else S=fresh('title');return}
   if(paused){if(e.code==='Enter')paused=0;if(e.code==='KeyQ'){paused=0;S=fresh('title')}e.preventDefault();return}
-  if(S.mode==='title'&&!e.repeat&&['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){e.preventDefault();pickLevel();return}
-  if(S.mode==='title'&&!e.repeat&&['ArrowUp','ArrowDown','KeyW','KeyS'].includes(e.code)){e.preventDefault();pickHero();return}
+  if(S.mode==='title'&&!e.repeat){
+    if(['ArrowUp','KeyW'].includes(e.code)){e.preventDefault();menuMove(-1);return}
+    if(['ArrowDown','KeyS'].includes(e.code)){e.preventDefault();menuMove(1);return}
+    if(['ArrowLeft','ArrowRight','KeyA','KeyD'].includes(e.code)){e.preventDefault();menuChange();return}
+    if(['Enter','Space','NumpadEnter'].includes(e.code)){e.preventDefault();menuEnter();return}}
   if(e.code==='KeyX'&&!e.repeat){duckKey=1;e.preventDefault()}
   const k=map[e.code];
   if(k){if(!e.repeat){if(k==='u')jb=.15;if(k==='f')ab=.15}keys[k]=1;e.preventDefault()}
@@ -1300,14 +1315,13 @@ let padOn=0,padPrev={};
 function pollPad(){
   const gp=[...(navigator.getGamepads?.()||[])].find(g=>g&&g.connected);if(!gp)return;
   const b=i=>!!gp.buttons[i]?.pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
-  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),c:b(4)||b(6),g:b(7)||b(11),start:b(9),back:b(8),hero:b(12)||b(13)||Math.abs(ay)>.75};
+  const now={l:b(14)||ax<-.4,r:b(15)||ax>.4,u:b(0)||b(12)||ay<-.75,f:b(2)||b(1),d:b(3)||b(5),c:b(4)||b(6),g:b(7)||b(11),start:b(9),back:b(8),mu:b(12)||ay<-.75,md:b(13)||ay>.75,ok:b(0)||b(2)||b(1)};
   const down=k=>now[k]&&!padPrev[k],up=k=>!now[k]&&padPrev[k];
   if(Object.keys(now).some(down))padOn=1;
   if(down('start')){if(S.mode==='play')paused^=1;else if(S.mode!=='over'||S.p.dead>=1)start()}
   else if(down('back')){if(paused){paused=0;S=fresh('title')}else if(S.mode==='title')quit();else if(S.mode==='over')S=fresh('title')}
   else if(!paused){
-    if(S.mode==='title'&&(down('l')||down('r')))pickLevel();
-    else if(S.mode==='title'&&down('hero'))pickHero();
+    if(S.mode==='title'){if(down('mu'))menuMove(-1);else if(down('md'))menuMove(1);else if(down('l')||down('r'))menuChange();else if(down('ok'))menuEnter()}
     else if(S.mode!=='play'&&(down('u')||down('f'))&&(S.mode!=='over'||S.p.dead>=1)){start();ab=0}
     else for(const k of['l','r','u','f','c','g']){if(down(k)){keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15}if(up(k))keys[k]=0}
     if(down('d'))duckKey=1;
@@ -1317,12 +1331,12 @@ function pollPad(){
 document.getElementById('bd').addEventListener('pointerdown',e=>{e.preventDefault();duckKey=1});
 [['bl','l'],['br','r'],['bu','u'],['bf','f'],['bt','c'],['bg','g']].forEach(([id,k])=>{
   const b=document.getElementById(id);
-  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode==='title'&&(k==='l'||k==='r')){pickLevel();return}if(S.mode==='title'&&k==='u'){pickHero();return}if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();if(S.mode==='title'){if(k==='l'||k==='r')menuChange();else if(k==='u')menuMove(1);else menuEnter();return}if(S.mode!=='play'){start();return}keys[k]=1;if(k==='u')jb=.15;if(k==='f')ab=.15;b.classList.add('on');b.setPointerCapture(e.pointerId)});
   const up=()=>{keys[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
-cv.addEventListener('pointerdown',()=>{if(S.mode!=='play')start()});
+cv.addEventListener('pointerdown',e=>{if(S.mode==='title')menuTap(e);else if(S.mode!=='play')start()});
 
 // ================= loop =================
 let last=performance.now(),sheetT=0;
