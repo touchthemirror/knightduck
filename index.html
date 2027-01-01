@@ -83,8 +83,11 @@ const W=256,H=144,GY=101;let SC=4;   // the screen's size in layout units (also 
 const ZOOM=.8,VW=W/ZOOM,VH=H/ZOOM,Y0=H-VH;
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 cv.width=W*SC;cv.height=H*SC;
-// on desktop, draw at the screen's real resolution rather than stretching 1024x576
-function fit(){if(!DESKTOP)return;const h=cv.getBoundingClientRect().height*devicePixelRatio;
+// on desktop, draw at the screen's real resolution rather than stretching 1024x576, but no more than
+// RENDER_MAX_H pixels tall: a Retina Mac in fullscreen is 2000-2900 px tall, which made every frame 3-7 times
+// the work of a 1080p screen; above the cap the canvas is scaled up to fill the window
+const RENDER_MAX_H=1440;
+function fit(){if(!DESKTOP)return;const h=Math.min(RENDER_MAX_H,cv.getBoundingClientRect().height*devicePixelRatio);
   const s=Math.max(2,h/H);if(Math.abs(s-SC)<.01)return;SC=s;cv.width=Math.round(W*SC);cv.height=Math.round(H*SC)}
 addEventListener('resize',fit);fit();
 
@@ -150,7 +153,7 @@ function prepArt(){
   // the slug's softer colours are baked in once here: a filter on every frame was its biggest drawing cost
   // ...and at the size it's shown on this screen when that's smaller than the sheets (the browser version, small screens),
   // which saves memory and drawing time with no visible change; on big screens the sheets stay full size
-  KTB=Math.min(KT_FILE,HK*ZOOM*Math.max(SC,DESKTOP?screen.height*devicePixelRatio/H:SC));
+  KTB=Math.min(KT_FILE,HK*ZOOM*Math.max(SC,DESKTOP?Math.min(RENDER_MAX_H,screen.height*devicePixelRatio)/H:SC));
   ART.kt=ktBake(IMG['kettle.webp']);ART.kt2=ktBake(IMG['kettle2.webp']);ART.kb=ktBake(IMG['kboom.webp'],3*640);
   for(const F of [KTF,KBF])for(const b of F)for(let j=0;j<6;j++)b[j]*=KTB;   // the character sheet's frame boxes
   for(const [,fr] of ROWS)for(const x of fr)if(x.a==='kt'||x.a==='kt2'||x.a==='kb')x.k/=KTB;
@@ -1340,7 +1343,11 @@ cv.addEventListener('pointerdown',e=>{if(S.mode==='title')menuTap(e);else if(S.m
 
 // ================= loop =================
 let last=performance.now(),sheetT=0;
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;pollPad();if(!paused)update(dt);draw();
+// at most about 60 frames a second: on a 120 Hz screen (MacBook Pro, many gaming monitors) every other refresh is
+// skipped, since drawing on all of them doubled the work for no visible gain in a game that moves by time
+const FRAME_MIN=12.5;
+function loop(now){if(now-last<FRAME_MIN){requestAnimationFrame(loop);return}
+  const dt=Math.min(.05,(now-last)/1000);last=now;pollPad();if(!paused)update(dt);draw();
   if(!DESKTOP&&(sheetT+=dt)>.04){sheetT=0;drawSheet(now/1000)}requestAnimationFrame(loop)}
 function boot(d){
   S=d&&d.v===10?d:fresh('title');
