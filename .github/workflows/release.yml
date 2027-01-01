@@ -1,6 +1,8 @@
-# Makes a GitHub release with the Windows game:
-#   - KnightDuck-<version>-portable.exe: one file, double-click to play
-#   - KnightDuck-<version>-windows.zip: the unpacked game folder (unzip, run KnightDuck.exe)
+# Makes a GitHub release with the Windows and Mac game:
+#   - KnightDuck-<version>-portable.exe: Windows, one file, double-click to play
+#   - KnightDuck-<version>-windows.zip: Windows, the unpacked game folder (unzip, run KnightDuck.exe)
+#   - KnightDuck-<version>-mac.dmg: Mac (Apple Silicon and Intel), drag the game to Applications
+#   - KnightDuck-<version>-mac.zip: Mac, the app on its own
 #
 # Start it either way:
 #   - Actions tab > Release > Run workflow, and type a version such as 0.2.0
@@ -26,18 +28,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
       - name: Work out the version
         id: v
         env:
@@ -50,35 +46,88 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" != "tag" ] && git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
             echo "::error::Release v$v already exists. Pick a new version number."; exit 1; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          npm version "$v" --no-git-tag-version --allow-same-version   # stamps the version into the .exe
 
+  windows:
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version   # stamps the version into the .exe
       - run: npm ci
-
       - name: Build
         run: npx electron-builder --win portable zip --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-
       - name: Name the files
         run: |
-          v=${{ steps.v.outputs.version }}
+          v=${{ needs.version.outputs.version }}
           mkdir out
           mv dist/*.exe "out/KnightDuck-$v-portable.exe"
           mv dist/*.zip "out/KnightDuck-$v-windows.zip"
           ls -la out
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows
+          path: out/*
 
+  mac:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm version "${{ needs.version.outputs.version }}" --no-git-tag-version --allow-same-version   # stamps the version into the app
+      - run: npm ci
+      - name: Build (one app for Apple Silicon and Intel)
+        run: npx electron-builder --mac --universal --dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Sign ad hoc and pack the .dmg and .zip
+        run: tools/mac-package.sh "KnightDuck-${{ needs.version.outputs.version }}"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: mac
+          path: out/*
+
+  release:
+    needs: [version, windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: out
+          merge-multiple: true
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v=${{ steps.v.outputs.version }}
+          v=${{ needs.version.outputs.version }}
+          ls -la out
           gh release create "v$v" out/* \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Knight & Duck v$v" \
-            --notes "Windows build of Knight & Duck v$v.
+            --notes "Knight & Duck v$v for Windows and Mac.
 
+          **Windows**
           - **KnightDuck-$v-portable.exe**: one file, double-click to play.
           - **KnightDuck-$v-windows.zip**: the game folder. Unzip it anywhere and run KnightDuck.exe (starts faster than the portable one).
 
-          The game isn't code-signed yet, so Windows may show a SmartScreen warning: click **More info**, then **Run anyway**." \
+          The game isn't code-signed yet, so Windows may show a SmartScreen warning: click **More info**, then **Run anyway**.
+
+          **Mac** (Apple Silicon and Intel, macOS 12 or later)
+          - **KnightDuck-$v-mac.dmg**: open it and drag Knight & Duck to Applications.
+          - **KnightDuck-$v-mac.zip**: the app on its own.
+
+          The game isn't notarized by Apple yet, so the first time macOS says it can't check it for malware. Click **Done**, then open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to Knight & Duck. After that it opens normally." \
             --generate-notes

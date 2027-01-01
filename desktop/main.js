@@ -79,7 +79,12 @@ function createWindow() {
       spellcheck: false,
     },
   });
-  Menu.setApplicationMenu(null);
+  // no menu bar, except on a Mac, where the app menu is what makes Cmd+Q, Cmd+H and Cmd+Ctrl+F work
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { label: 'View', submenu: [{ label: 'Toggle Full Screen', accelerator: 'Ctrl+Cmd+F', click: toggleFullScreen }] },
+    { role: 'windowMenu' },
+  ]) : null);
   win.loadFile(path.join(__dirname, '..', 'index.html'));
   win.once('ready-to-show', () => win.show());
   win.on('page-title-updated', (e) => e.preventDefault()); // keep the window titled 'Knight & Duck'
